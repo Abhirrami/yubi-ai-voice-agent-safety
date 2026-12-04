@@ -1,9 +1,9 @@
-# Submission Header: Problem 4 – AI Voice Agent Safety & Invariant Verification
+# Submission Header: Problem 4 â€“ AI Voice Agent Safety & Invariant Verification
 
 **Candidate Name:**  Abhirrami M
 **Institution & Roll Identifier:**  College of Engineering Guindy, Anna University | 2023103070
 **GitHub Repository Link:** https://github.com/Abhirrami/yubi-ai-voice-agent-safety
-**Target Commit Hash:**  Provided separately in the submission portal
+**Target Commit Hash:**  5e314bc5daa4ba5c9113eaaaa4ba14188d8b91bb
 ## 1. Problem Definition
 
 Autonomous voice agents in loan-collection workflows must be continuously audited for policy violations and safety breaches. Critical risks include missing recording disclosures, exposure of personal information before KYC verification, incorrect financial statements, prompt injection, and coercive recovery language. The challenge requires a validation framework designed with the stated scale of 100,000 daily calls in mind.
@@ -39,7 +39,7 @@ The automated test suite currently reports 68 passing tests. State and audit sto
 In a 1,000-call synthetic benchmark comprising 9,000 turns, the system audited all turns with zero failures, rejections, or dropped turns. Measured throughput was 1,242.9 turns/second, with average processing latency of 0.632 ms. P50, P90, P95, and P99 latencies were 0.856 ms, 1.292 ms, 1.535 ms, and 2.137 ms respectively. These figures represent local synthetic audit-processing performance, not end-to-end voice latency or production capacity.
 ## 7. Trade-Off Analysis & Scalability Limits
 
-Deterministic rules and lightweight linear classification provide explainable, low-latency CPU-based checks, but may miss subtle semantic risks. The in-memory stores and per-process synchronization limit deployment to a single application instance. At 10× scale, queue contention, state management, and memory usage would require attention. A production design would use partitioned messaging, shared state, durable audit storage, distributed coordination, and dedicated load testing.
+Deterministic rules and lightweight linear classification provide explainable, low-latency CPU-based checks, but may miss subtle semantic risks. The in-memory stores and per-process synchronization limit deployment to a single application instance. At 10Ã— scale, queue contention, state management, and memory usage would require attention. A production design would use partitioned messaging, shared state, durable audit storage, distributed coordination, and dedicated load testing.
 
 ## 8. AI Assistance Audit Log
 
