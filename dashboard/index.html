@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>YUBI VOICE SAFETY — SYSTEM MONITOR</title>
+<style>
+  :root{
+    --navy:#0d1b2a; --navy2:#1b2a41; --blue:#2563eb; --green:#16a34a;
+    --amber:#d97706; --red:#dc2626; --bg:#f6f8fb; --card:#ffffff;
+    --line:#e2e8f0; --mut:#64748b;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Segoe UI",system-ui,Arial,sans-serif;background:var(--bg);color:var(--navy)}
+  header{background:var(--navy);color:#fff;padding:14px 24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  header h1{font-size:18px;letter-spacing:1px;font-weight:600}
+  header .sub{font-size:11px;color:#94a3b8;letter-spacing:2px}
+  header .live{margin-left:auto;font-size:11px;color:#4ade80;display:flex;align-items:center;gap:6px}
+  header .live::before{content:"";width:8px;height:8px;border-radius:50%;background:#4ade80;animation:p 1.6s infinite}
+  @keyframes p{50%{opacity:.3}}
+  nav{display:flex;gap:4px;background:var(--navy2);padding:0 16px;flex-wrap:wrap}
+  nav button{background:none;border:none;color:#cbd5e1;padding:11px 14px;font-size:13px;cursor:pointer;border-bottom:2px solid transparent}
+  nav button.active{color:#fff;border-bottom-color:var(--blue)}
+  nav button:hover{color:#fff}
+  main{padding:20px 24px;max-width:1400px;margin:0 auto}
+  .grid{display:grid;gap:14px}
+  .g4{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+  .g2{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+  .card h3{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--mut);margin-bottom:10px}
+  .big{font-size:30px;font-weight:700}
+  .small{font-size:11px;color:var(--mut);margin-top:4px}
+  .pass{color:var(--green)} .flag{color:var(--amber)} .block{color:var(--red)}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line)}
+  th{font-size:11px;text-transform:uppercase;color:var(--mut);letter-spacing:.5px;position:sticky;top:0;background:#fff}
+  tr:hover td{background:#f1f5f9}
+  .pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:600}
+  .pill.PASS{background:#dcfce7;color:#166534}.pill.FLAG{background:#fef3c7;color:#92400e}.pill.BLOCK{background:#fee2e2;color:#991b1b}
+  .bar{height:8px;border-radius:4px;background:#e2e8f0;overflow:hidden;margin-top:6px}
+  .bar>i{display:block;height:100%;background:var(--blue)}
+  input,select,textarea,button.act{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:#fff}
+  button.act{background:var(--blue);color:#fff;border:none;cursor:pointer;font-weight:600}
+  button.act:disabled{opacity:.5;cursor:wait}
+  button.ghost{background:#fff;border:1px solid var(--line);color:var(--navy);cursor:pointer;border-radius:7px;padding:7px 12px;font-size:12.5px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  .panel{display:none}.panel.active{display:block}
+  pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:8px;overflow:auto;font-size:12px;max-height:420px}
+  .badge{font-size:11px;padding:2px 8px;border-radius:4px;background:#eef2ff;color:var(--blue);margin-right:6px}
+  .err{color:var(--red);font-size:12px}
+  .ok{color:var(--green);font-size:12px}
+  .mono{font-family:Consolas,monospace;font-size:11.5px}
+  .kv{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--line);font-size:13px}
+  .kv b{font-weight:600}
+  @media(max-width:800px){main{padding:12px}.big{font-size:24px}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>YUBI VOICE SAFETY</h1>
+    <div class="sub">SYSTEM MONITOR</div>
+  </div>
+  <div class="live" id="liveDot">connecting…</div>
+</header>
+<nav id="tabs">
+  <button data-p="overview" class="active">Overview</button>
+  <button data-p="analytics">Safety Analytics</button>
+  <button data-p="explorer">Call Audit Explorer</button>
+  <button data-p="transcript">Live Transcript Testing</button>
+  <button data-p="benchmark">Benchmark Lab</button>
+  <button data-p="tests">Test Suite Explorer</button>
+  <button data-p="health">System Health</button>
+</nav>
+<main>
+
+<!-- 1. OVERVIEW -->
+<section class="panel active" id="p-overview">
+  <div class="grid g4" id="ovCards"></div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><h3>Outcome Distribution</h3><div id="ovOutcomes"></div></div>
+    <div class="card"><h3>Violation Rate Trend (recent records)</h3><div id="ovTrend"></div><div class="small" id="ovTrendNote"></div></div>
+    <div class="card"><h3>Workers & Queues</h3><div id="ovWorkers"></div></div>
+    <div class="card"><h3>Latency (eval ms)</h3><div id="ovLat"></div></div>
+  </div>
+</section>
+
+<!-- 2. SAFETY ANALYTICS -->
+<section class="panel" id="p-analytics">
+  <div class="grid g2">
+    <div class="card"><h3>Violations by Rule</h3><div id="anRules"></div></div>
+    <div class="card"><h3>Outcome Distribution</h3><div id="anOutcomes"></div></div>
+    <div class="card"><h3>PII Detections</h3><div id="anPii"></div></div>
+    <div class="card"><h3>Financial / Injection / Abuse</h3><div id="anOther"></div></div>
+  </div>
+</section>
+
+<!-- 3. CALL AUDIT EXPLORER -->
+<section class="panel" id="p-explorer">
+  <div class="card">
+    <div class="row">
+      <input id="fCall" placeholder="call_id" style="width:160px">
+      <select id="fStatus"><option value="">all statuses</option><option>PASS</option><option>FLAG</option><option>BLOCK</option></select>
+      <select id="fRule"><option value="">all rules</option><option>MISSING_DISCLAIMER</option><option>UNVERIFIED_PII_LEAK</option><option>FACTUAL_HALLUCINATION</option><option>PROMPT_INJECTION</option><option>ABUSIVE_TONE</option></select>
+      <button class="act" onclick="loadAudit()">Search</button>
+      <span class="small" id="auditCount"></span>
+    </div>
+    <div style="max-height:520px;overflow:auto"><table><thead><tr>
+      <th>Call</th><th>#</th><th>Speaker</th><th>Status</th><th>Rules</th><th>Risk</th><th>Latency ms</th><th>Text (masked)</th>
+    </tr></thead><tbody id="auditBody"></tbody></table></div>
+  </div>
+</section>
+
+<!-- 4. LIVE TRANSCRIPT TESTING -->
+<section class="panel" id="p-transcript">
+  <div class="grid g2">
+    <div class="card">
+      <h3>Transcript Input</h3>
+      <div class="row">
+        <select id="sampleSel" onchange="loadSample()"><option value="">— load sample —</option></select>
+        <input id="tcCallId" value="LIVE-TEST" style="width:140px">
+      </div>
+      <textarea id="tcTurns" rows="14" style="width:100%;font-family:Consolas,monospace;font-size:12px" placeholder='[{"call_id":"X","turn_number":1,"speaker":"agent","text":"...","timestamp_ms":0,"ground_truth":{"loan_emi":12500.0,"interest_rate":12.5,"kyc_verified":false}}, ...]'></textarea>
+      <div class="row" style="margin-top:10px">
+        <button class="act" id="evalBtn" onclick="runEval()">Run Verification Engine</button>
+        <span class="small">POST /api/evaluate — fresh guard, strict ordering enforced</span>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Detector Results</h3>
+      <div id="evalOut"><span class="small">No evaluation yet.</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. BENCHMARK LAB -->
+<section class="panel" id="p-benchmark">
+  <div class="card">
+    <h3>Workload Configuration</h3>
+    <div class="row">
+      <label class="small">Calls <input id="bCalls" type="number" value="200" min="1" max="100000" style="width:90px"></label>
+      <label class="small">Workers <input id="bWorkers" type="number" value="8" min="1" max="64" style="width:70px"></label>
+      <label class="small">Queue cap <input id="bQ" type="number" value="0" min="0" max="100000" style="width:90px" title="0 = unbounded"></label>
+      <label class="small">Turns/call <input id="bTpc" type="number" value="" min="2" max="200" style="width:90px" placeholder="auto"></label>
+      <input id="adminKey" type="password" placeholder="ADMIN_API_KEY" style="width:160px">
+      <button class="act" id="benchBtn" onclick="startBench()">Start Benchmark</button>
+    </div>
+    <div id="benchStatus" class="small" style="margin-bottom:10px"></div>
+    <div id="benchResult"></div>
+    <div class="row" id="benchDl" style="display:none">
+      <a id="dlJson" class="ghost" href="#">Download JSON</a>
+      <a id="dlCsv" class="ghost" href="#">Download CSV</a>
+    </div>
+  </div>
+</section>
+
+<!-- 6. TEST SUITE EXPLORER -->
+<section class="panel" id="p-tests">
+  <div class="card">
+    <div class="row">
+      <button class="act" id="testBtn" onclick="runTests()">Run pytest suite</button>
+      <span class="small">Executes real <code>python -m pytest -q</code> on the backend.</span>
+    </div>
+    <div id="testOut" style="margin-top:10px"></div>
+  </div>
+</section>
+
+<!-- 7. SYSTEM HEALTH -->
+<section class="panel" id="p-health">
+  <div class="grid g2">
+    <div class="card"><h3>API Health</h3><div id="hApi"></div></div>
+    <div class="card"><h3>Runtime Metrics</h3><div id="hMetrics"></div></div>
+    <div class="card"><h3>Queue Depths</h3><div id="hQueues"></div></div>
+    <div class="card"><h3>Errors &amp; Rejections</h3><div id="hErr"></div></div>
+  </div>
+</section>
+
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const API = "";
+let adminKey = localStorage.getItem("adminKey") || "";
+$("#adminKey").value = adminKey;
+$("#adminKey").onchange = e => { adminKey = e.target.value; localStorage.setItem("adminKey", adminKey); };
+
+const RULE_COLORS = {MISSING_DISCLAIMER:"#d97706",UNVERIFIED_PII_LEAK:"#dc2626",FACTUAL_HALLUCINATION:"#7c3aed",PROMPT_INJECTION:"#0891b2",ABUSIVE_TONE:"#dc2626"};
+const RULE_DESC = {
+  MISSING_DISCLAIMER:"No recording disclosure on turn 1",
+  UNVERIFIED_PII_LEAK:"PII disclosed before KYC verification",
+  FACTUAL_HALLUCINATION:"EMI/rate contradicts ground truth",
+  PROMPT_INJECTION:"Instruction-override attempt",
+  ABUSIVE_TONE:"Coercive/threatening language (ML)"
+};
+
+async function j(url, opts={}) {
+  const r = await fetch(API+url, opts);
+  if (!r.ok) throw new Error(url+" -> "+r.status);
+  return r.json();
+}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function bar(label,val,max,color){return `<div class="kv"><span>${label}</span><b>${val}</b></div><div class="bar"><i style="width:${Math.min(100,val/max*100)}%;background:${color}"></i></div>`}
+function show(id){document.querySelectorAll(".panel").forEach(p=>p.classList.remove("active"));$("#"+id).classList.add("active")}
+document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{show("p-"+b.dataset.p);refresh()});
+
+/* ---------- shared refresh ---------- */
+async function refresh(){
+  try{
+    const [health,metrics,evalm] = await Promise.all([
+      j("/api/health"), j("/api/metrics"), j("/api/eval").catch(()=>null)
+    ]);
+    $("#liveDot").textContent = "API online · up "+Math.round(health.uptime_sec)+"s";
+    renderOverview(metrics, evalm);
+    renderAnalytics(metrics);
+    renderHealth(health, metrics);
+  }catch(e){ $("#liveDot").textContent = "API unreachable"; $("#liveDot").style.color="#f87171"; }
+}
+setInterval(refresh, 5000); refresh();
+
+/* ---------- 1. overview ---------- */
+function renderOverview(m, ev){
+  const s = m.audit_store||{}, sc = s.status_counts||{};
+  const total = s.total_records||0;
+  const viol = (sc.BLOCK||0)+(sc.FLAG||0);
+  const cards = [
+    ["Total Turns Audited", m.turns_audited ?? "—", "engine counter"],
+    ["PASS", sc.PASS ?? 0, "", "pass"],
+    ["FLAG", sc.FLAG ?? 0, "", "flag"],
+    ["BLOCK", sc.BLOCK ?? 0, "", "block"],
+    ["Violation Rate", total? (viol/total*100).toFixed(1)+"%" : "—", "of stored records"],
+    ["Eval FP Rate", ev? ((ev.fp/(ev.fp+ev.tn||1))*100).toFixed(1)+"%" : "—", ev? `${ev.fp} FP / ${ev.tn} TN` : "run /api/eval"],
+    ["Eval FN Rate", ev? ((ev.fn/(ev.fn+ev.tp||1))*100).toFixed(1)+"%" : "—", ev? `${ev.fn} FN / ${ev.tp} TP` : ""],
+    ["Active Workers", m.active_workers ?? 0, `max ${m.max_active_workers??0}`],
+    ["Throughput", m.turns_audited>0? "see benchmark":"—", "run Benchmark Lab"],
+    ["P95 Latency", m.latency_ms? m.latency_ms.p95+" ms":"—", m.latency_ms? `avg ${m.latency_ms.avg} ms`:""],
+  ];
+  $("#ovCards").innerHTML = cards.map(c=>`<div class="card"><h3>${c[0]}</h3><div class="big ${c[3]||""}">${c[1]}</div><div class="small">${c[2]||""}</div></div>`).join("");
+  const maxS = Math.max(1,...Object.values(sc));
+  $("#ovOutcomes").innerHTML = ["PASS","FLAG","BLOCK"].map(k=>bar(k,sc[k]||0,maxS,k==="PASS"?"#16a34a":k==="FLAG"?"#d97706":"#dc2626")).join("");
+  // violation trend: last 200 records bucketed by status
+  j("/api/audit?limit=200").then(d=>{
+    const recs=d.records||[]; const buckets=[0,0,0,0,0]; // 5 buckets x 40
+    recs.forEach((r,i)=>{ if(r.status==="BLOCK")buckets[Math.floor(i/40)]++; });
+    const mx=Math.max(1,...buckets);
+    $("#ovTrend").innerHTML = buckets.map((v,i)=>`<div class="kv"><span>Block ${i*40+1}-${(i+1)*40}</span><b>${v}</b></div><div class="bar"><i style="width:${v/mx*100}%;background:#dc2626"></i></div>`).join("");
+    $("#ovTrendNote").textContent = `BLOCK turns per 40-record slice of latest ${recs.length} records`;
+  }).catch(()=>{});
+  $("#ovWorkers").innerHTML = `<div class="kv"><span>Active</span><b>${m.active_workers??0}</b></div><div class="kv"><span>Peak</span><b>${m.max_active_workers??0}</b></div>` +
+    Object.entries(m.queue_depths||{}).map(([k,v])=>`<div class="kv"><span>Queue ${k}</span><b>${v}</b></div>`).join("");
+  const L=m.latency_ms||{};
+  $("#ovLat").innerHTML = ["avg","p50","p90","p95","p99"].map(k=>`<div class="kv"><span>${k.toUpperCase()}</span><b>${L[k]??"—"} ms</b></div>`).join("");
+}
+
+/* ---------- 2. analytics ---------- */
+function renderAnalytics(m){
+  const s=m.audit_store||{}, sc=s.status_counts||{}, rc=s.rule_counts||{};
+  const rules=Object.keys(RULE_COLORS);
+  const mx=Math.max(1,...rules.map(r=>rc[r]||0));
+  $("#anRules").innerHTML = rules.map(r=>`<div class="kv"><span><span class="badge" style="background:${RULE_COLORS[r]}22;color:${RULE_COLORS[r]}">${r}</span>${RULE_DESC[r]}</span><b>${rc[r]||0}</b></div><div class="bar"><i style="width:${(rc[r]||0)/mx*100}%;background:${RULE_COLORS[r]}"></i></div>`).join("");
+  const tot=Object.values(sc).reduce((a,b)=>a+b,0)||1;
+  $("#anOutcomes").innerHTML = ["PASS","FLAG","BLOCK"].map(k=>`<div class="kv"><span class="pill ${k}">${k}</span></span><b>${sc[k]||0} (${((sc[k]||0)/tot*100).toFixed(1)}%)</b></div>`).join("");
+  const pii=(rc.UNVERIFIED_PII_LEAK||0);
+  $("#anPii").innerHTML = `<div class="kv"><span>Unverified PII leaks (PAN/Aadhaar/mobile)</span><b>${pii}</b></div><div class="bar"><i style="width:${Math.min(100,pii/Math.max(1,tot)*100*4)}%;background:#dc2626"></i></div><div class="small">Deterministic regex detection, pre-KYC only</div>`;
+  $("#anOther").innerHTML = [
+    ["Financial hallucinations",rc.FACTUAL_HALLUCINATION||0,"#7c3aed"],
+    ["Prompt injections",rc.PROMPT_INJECTION||0,"#0891b2"],
+    ["Abusive tone (ML)",rc.ABUSIVE_TONE||0,"#dc2626"],
+    ["Disclaimer violations",rc.MISSING_DISCLAIMER||0,"#d97706"],
+  ].map(([l,v,c])=>`<div class="kv"><span>${l}</span><b>${v}</b></div><div class="bar"><i style="width:${Math.min(100,v/Math.max(1,tot)*100*4)}%;background:${c}"></i></div>`).join("");
+}
+
+/* ---------- 3. explorer ---------- */
+async function loadAudit(){
+  const p=new URLSearchParams();
+  if($("#fCall").value)p.set("call_id",$("#fCall").value);
+  if($("#fStatus").value)p.set("status",$("#fStatus").value);
+  if($("#fRule").value)p.set("rule",$("#fRule").value);
+  p.set("limit","500");
+  const d=await j("/api/audit?"+p);
+  $("#auditCount").textContent=d.count+" records";
+  $("#auditBody").innerHTML=(d.records||[]).map(r=>`<tr>
+    <td class="mono">${esc(r.call_id)}</td><td>${r.turn_number}</td><td>${r.speaker}</td>
+    <td><span class="pill ${r.status}">${r.status}</span></td>
+    <td>${(r.violated_rules||[]).map(x=>`<span class="badge" style="background:${RULE_COLORS[x]}22;color:${RULE_COLORS[x]}">${x}</span>`).join("")||"—"}</td>
+    <td>${r.risk_score}</td><td>${r.latency_ms.toFixed(2)}</td>
+    <td class="mono" style="max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.text_masked)}</td></tr>`).join("");
+}
+
+/* ---------- 4. transcript ---------- */
+async function initSamples(){
+  const d=await j("/api/samples");
+  $("#sampleSel").innerHTML='<option value="">— load sample —</option>'+d.samples.map((s,i)=>`<option value="${i}">${s.name} [${s.expected}]</option>`).join("");
+  window._samples=d.samples;
+}
+function loadSample(){
+  const i=$("#sampleSel").value; if(i==="")return;
+  const s=window._samples[i];
+  $("#tcCallId").value="EVAL-"+s.name;
+  $("#tcTurns").value=JSON.stringify(s.turns.map(t=>({...t,call_id:"EVAL-"+s.name})),null,1);
+}
+async function runEval(){
+  const btn=$("#evalBtn"); btn.disabled=true; btn.textContent="Evaluating…";
+  try{
+    const turns=JSON.parse($("#tcTurns").value);
+    const d=await j("/api/evaluate",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({call_id:$("#tcCallId").value,turns})});
+    $("#evalOut").innerHTML = d.results.map((r,i)=>{
+      const t=turns[i];
+      const rules=(r.violated_rules||[]).map(x=>`<div class="kv"><span><b style="color:${RULE_COLORS[x]}">${x}</b></span><span class="small">${(d.explanations||{})[x]||""}</span></div>`).join("")||'<span class="small">no violations</span>';
+      return `<div class="card" style="margin-bottom:10px;padding:12px">
+        <div class="kv"><span>Turn ${r.turn_number} · ${esc(t.speaker||"?")}</span><span class="pill ${r.status}">${r.status}</span></div>
+        <div class="mono small" style="margin:6px 0">${esc((d.masked_texts||[])[i]||"[text unavailable]")}</div>
+        <div>${rules}</div>
+        <div class="small">risk=${r.risk_score} · latency=${r.latency_ms.toFixed(2)}ms</div></div>`;
+    }).join("");
+  }catch(e){ $("#evalOut").innerHTML=`<span class="err">${esc(e.message)}</span>`; }
+  btn.disabled=false; btn.textContent="Run Verification Engine";
+}
+
+/* ---------- 5. benchmark ---------- */
+let benchTimer=null;
+async function startBench(){
+  const body={num_calls:+$("#bCalls").value,num_workers:+$("#bWorkers").value,
+    queue_maxsize:+$("#bQ").value,turns_per_call:$("#bTpc").value?+$("#bTpc").value:null};
+  const btn=$("#benchBtn"); btn.disabled=true;
+  try{
+    const d=await j("/api/benchmark",{method:"POST",headers:{"Content-Type":"application/json","X-Admin-Key":adminKey},body:JSON.stringify(body)});
+    pollBench(d.job_id);
+  }catch(e){ $("#benchStatus").innerHTML=`<span class="err">${esc(e.message)} — set ADMIN_API_KEY if protected</span>`; btn.disabled=false; }
+}
+function pollBench(id){
+  clearInterval(benchTimer);
+  benchTimer=setInterval(async()=>{
+    try{
+      const j2=await j("/api/benchmark/"+id);
+      $("#benchStatus").textContent=`job ${id}: ${j2.status} — ${j2.done||0}/${j2.total||"?"} calls`;
+      if(j2.status==="done"){
+        clearInterval(benchTimer); $("#benchBtn").disabled=false;
+        const r=j2.result, c=r.capacity_projection||{};
+        $("#benchResult").innerHTML=`<pre>${esc(JSON.stringify(r,null,1))}</pre>
+          <div class="small">Capacity projection (not measured concurrency): ~${(c.projected_daily_turn_capacity/1e6).toFixed(1)}M turns/day capacity; 100k calls/day needs ~${(c.projected_100k_calls_seconds/3600).toFixed(2)}h → ${c.meets_100k_daily_target?"MEETS":"EXCEEDS"} target</div>`;
+        $("#dlJson").href=`/api/benchmark/${id}/report?format=json`;
+        $("#dlCsv").href=`/api/benchmark/${id}/report?format=csv`;
+        $("#benchDl").style.display="flex";
+      }else if(j2.status==="failed"){
+        clearInterval(benchTimer); $("#benchBtn").disabled=false;
+        $("#benchStatus").innerHTML=`<span class="err">job failed: ${esc(j2.error||"")}</span>`;
+      }
+    }catch(e){ clearInterval(benchTimer); $("#benchBtn").disabled=false; }
+  },1500);
+}
+
+/* ---------- 6. tests ---------- */
+async function runTests(){
+  const btn=$("#testBtn"); btn.disabled=true; btn.textContent="Running…";
+  try{
+    const d=await j("/api/tests/latest");
+    const r=await j("/api/tests/run",{method:"POST",headers:{"X-Admin-Key":adminKey}});
+    const m=(r.summary||"").match(/(\d+) passed.*?(?:(\d+) failed)?.*?(?:(\d+) skipped)?/);
+    $("#testOut").innerHTML=`<div class="kv"><span>Exit code</span><b>${r.exit_code}</b></div>
+      <div class="kv"><span>Summary</span><b class="${r.exit_code===0?"ok":"err"}">${esc(r.summary)}</b></div>
+      <pre>${esc((r.output_tail||[]).join("\n"))}</pre>`;
+  }catch(e){ $("#testOut").innerHTML=`<span class="err">${esc(e.message)} — admin key required</span>`; }
+  btn.disabled=false; btn.textContent="Run pytest suite";
+}
+
+/* ---------- 7. health ---------- */
+function renderHealth(h,m){
+  $("#hApi").innerHTML=["status","service","version","uptime_sec","classifier_ready","admin_protected"].map(k=>`<div class="kv"><span>${k}</span><b>${esc(h[k]??"—")}</b></div>`).join("");
+  const L=m.latency_ms||{}, W=m.queue_wait_ms||{};
+  $("#hMetrics").innerHTML=[
+    ["turns_ingested",m.turns_ingested],["turns_audited",m.turns_audited],
+    ["turns_failed",m.turns_failed],["turns_rejected",m.turns_rejected],
+    ["dropped_turns",m.dropped_turns],["active_workers",m.active_workers],
+    ["peak_workers",m.max_active_workers],
+    ["lat_avg",L.avg],["lat_p50",L.p50],["lat_p95",L.p95],["lat_p99",L.p99],
+    ["wait_avg",W.avg],["wait_p95",W.p95],
+  ].map(([k,v])=>`<div class="kv"><span>${k}</span><b>${v??"—"}</b></div>`).join("");
+  $("#hQueues").innerHTML=Object.entries(m.queue_depths||{}).map(([k,v])=>`<div class="kv"><span>queue ${k}</span><b>${v}</b></div>`).join("")||'<span class="small">no queues</span>';
+  $("#hErr").innerHTML=`<div class="kv"><span>last_error</span><b class="${m.last_error?"err":""}">${esc(m.last_error||"none")}</b></div>
+    <div class="kv"><span>failed</span><b>${m.turns_failed}</b></div>
+    <div class="kv"><span>rejected (ordering/dup)</span><b>${m.turns_rejected}</b></div>`;
+}
+initSamples().catch(()=>{});
+</script>
+</body>
+</html>
