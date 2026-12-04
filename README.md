@@ -18,6 +18,7 @@ flowchart LR
     G --> H[Audit Store and Metrics]
     H --> I[FastAPI]
     I --> J[Dashboard]
+```
 
 Per-call state tracks recording disclosure, KYC verification, turn order, and activity timestamps.
 State expires through TTL-based cleanup. Turn ordering is enforced, and prompt-injection checks run before KYC state transitions.
